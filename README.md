@@ -2,7 +2,7 @@
 
 Interactive web map of digital out-of-home (DOOH) screens from a Vistar venue export — all 290k+ venues across 211 DMAs and 53 states/territories, filterable, searchable, and clickable through to Google Street View.
 
-**Live site:** https://mason-m-widmer.github.io/vistar-explorer/ <!-- update after first Pages build -->
+**Live site:** https://mawirecon.github.io/vistar-explorer/
 
 ## What it does
 
