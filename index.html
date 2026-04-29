@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Vistar DOOH Screen Explorer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  #app { display: flex; height: 100vh; }
+  #sidebar {
+    width: 340px; flex-shrink: 0; background: #f7f7f8; border-right: 1px solid #e1e1e6;
+    overflow-y: auto; padding: 16px;
+  }
+  #sidebar h1 { font-size: 16px; margin: 0 0 4px; color: #1a1a1a; }
+  #sidebar .sub { font-size: 12px; color: #666; margin-bottom: 14px; }
+  #sidebar .stat { font-size: 12px; color: #444; background: #fff; border: 1px solid #e1e1e6; border-radius: 6px; padding: 8px 10px; margin-bottom: 12px; line-height: 1.5; }
+  .panel { background: #fff; border: 1px solid #e1e1e6; border-radius: 8px; padding: 12px; margin-bottom: 14px; }
+  .panel h2 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #555; margin: 0 0 10px; display: flex; align-items: center; gap: 6px; }
+  .panel h2 .pill { background: #1a73e8; color: #fff; font-size: 9px; padding: 1px 5px; border-radius: 8px; letter-spacing: 0; }
+  .filter-group { margin-bottom: 12px; }
+  .filter-group:last-child { margin-bottom: 0; }
+  .filter-group label { display: block; font-size: 11px; font-weight: 600; color: #555; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .filter-group select, .filter-group input[type="text"], .filter-group input[type="number"] {
+    width: 100%; padding: 7px 9px; font-size: 13px; border: 1px solid #d1d1d6; border-radius: 6px; background: #fff; color: #1a1a1a;
+  }
+  .input-row { display: flex; gap: 8px; }
+  .input-row > * { flex: 1; }
+  .checkbox-row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .checkbox-row label { display: flex; align-items: center; gap: 4px; font-weight: normal; text-transform: none; letter-spacing: 0; font-size: 12px; color: #333; cursor: pointer; }
+  .btn-row { display: flex; gap: 6px; }
+  button {
+    flex: 1; padding: 8px; font-size: 13px; font-weight: 500; border-radius: 6px; cursor: pointer; border: 1px solid #d1d1d6; background: #fff; color: #1a1a1a;
+  }
+  button.primary { background: #1a73e8; color: #fff; border-color: #1a73e8; }
+  button.primary:hover { background: #1557b0; border-color: #1557b0; }
+  button.dark { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+  button.dark:hover { background: #333; }
+  button:hover { background: #f1f3f4; }
+  .radius-feedback { font-size: 11px; color: #555; margin-top: 6px; min-height: 14px; }
+  .radius-feedback.error { color: #c62828; }
+  .radius-feedback.success { color: #2e7d32; }
+  #map-wrap { flex: 1; position: relative; }
+  #map { width: 100%; height: 100%; }
+  #loading {
+    position: absolute; inset: 0; background: rgba(255,255,255,0.9);
+    display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px;
+    z-index: 1000; font-size: 14px; color: #444;
+  }
+  .spinner { width: 32px; height: 32px; border: 3px solid #e1e1e6; border-top-color: #1a1a1a; border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .popup-content { font-size: 13px; min-width: 220px; }
+  .popup-content .name { font-weight: 600; font-size: 14px; margin-bottom: 4px; color: #1a1a1a; }
+  .popup-content .vtype { display: inline-block; background: #eef; color: #335; padding: 2px 6px; border-radius: 3px; font-size: 11px; margin-bottom: 6px; }
+  .popup-content .row { margin: 3px 0; color: #444; }
+  .popup-content .label { color: #888; font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; }
+  .popup-content .formats { display: flex; gap: 4px; margin-top: 4px; flex-wrap: wrap; }
+  .popup-content .badge { font-size: 10px; padding: 2px 5px; border-radius: 3px; background: #e8f5e9; color: #2e7d32; }
+  .popup-content .badge.off { background: #f5f5f5; color: #aaa; text-decoration: line-through; }
+  .popup-content .actions { margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .popup-content .btn {
+    flex: 1; text-align: center; padding: 6px 8px; font-size: 12px; border-radius: 4px;
+    text-decoration: none; font-weight: 500; white-space: nowrap;
+  }
+  .btn.primary { background: #1a73e8; color: #fff; }
+  .btn.primary:hover { background: #1557b0; }
+  .btn.secondary { background: #f1f3f4; color: #1a1a1a; border: 1px solid #dadce0; }
+  .btn.secondary:hover { background: #e8eaed; }
+  #count-badge {
+    position: absolute; top: 12px; right: 12px; background: rgba(255,255,255,0.95);
+    border: 1px solid #d1d1d6; border-radius: 6px; padding: 6px 10px; font-size: 12px;
+    color: #333; z-index: 500; box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  .active-search-tag {
+    display: none; align-items: center; gap: 6px; font-size: 11px; padding: 4px 8px;
+    background: #e8f0fe; color: #1a1a1a; border-radius: 4px; margin-top: 8px;
+  }
+  .active-search-tag.show { display: inline-flex; }
+  .active-search-tag .x { cursor: pointer; color: #5f6368; font-weight: bold; }
+  .active-search-tag .x:hover { color: #c62828; }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <h1>Vistar DOOH Explorer</h1>
+    <div class="sub">Interactive map of all screens in your venue export</div>
+    <div class="stat" id="stat-summary">Loading…</div>
+
+    <div class="panel">
+      <h2>Radius Search <span class="pill">NEW</span></h2>
+      <div class="filter-group">
+        <label>Zip code or address</label>
+        <input type="text" id="radius-loc" placeholder="e.g. 90210 or 1600 Amphitheatre Pkwy">
+      </div>
+      <div class="filter-group">
+        <label>Radius (miles)</label>
+        <div class="input-row">
+          <input type="number" id="radius-miles" value="5" min="0.1" max="500" step="0.1">
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="primary" id="radius-search">Search</button>
+        <button id="radius-clear">Clear</button>
+      </div>
+      <div class="radius-feedback" id="radius-feedback"></div>
+      <div class="active-search-tag" id="radius-tag">
+        <span id="radius-tag-text"></span>
+        <span class="x" id="radius-tag-x" title="Clear">×</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Filters</h2>
+      <div class="filter-group">
+        <label>Search by name/address</label>
+        <input type="text" id="search" placeholder="Venue name, address, zip…">
+      </div>
+
+      <div class="filter-group">
+        <label>State</label>
+        <select id="filter-state"><option value="">All states</option></select>
+      </div>
+
+      <div class="filter-group">
+        <label>DMA</label>
+        <select id="filter-dma"><option value="">All DMAs</option></select>
+      </div>
+
+      <div class="filter-group">
+        <label>Venue Type</label>
+        <select id="filter-vt"><option value="">All venue types</option></select>
+      </div>
+
+      <div class="filter-group">
+        <label>Media Owner</label>
+        <select id="filter-mo"><option value="">All media owners</option></select>
+      </div>
+
+      <div class="filter-group">
+        <label>Format Support</label>
+        <div class="checkbox-row">
+          <label><input type="checkbox" id="f-video"> Video</label>
+          <label><input type="checkbox" id="f-static"> Static</label>
+          <label><input type="checkbox" id="f-audio"> Audio</label>
+        </div>
+      </div>
+
+      <button class="dark" id="reset-btn" style="width:100%; margin-top:6px;">Reset all filters</button>
+    </div>
+  </aside>
+
+  <div id="map-wrap">
+    <div id="map"></div>
+    <div id="count-badge">— screens shown</div>
+    <div id="loading">
+      <div class="spinner"></div>
+      <div id="loading-text">Loading 290,924 screens…</div>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script src="venues.js"></script>
+<script>
+(function() {
+  const data = window.VENUE_DATA;
+  const rows = data.rows;
+  const VT = data.vt, MO = data.mo, ST = data.st, DMA = data.dma;
+  const ZIPS = data.zips || {};
+
+  const categoryColors = {
+    'Retail': '#e74c3c',
+    'Entertainment': '#9b59b6',
+    'Transit': '#f39c12',
+    'Outdoor': '#2ecc71',
+    'Point of Care': '#1abc9c',
+    'Residential': '#3498db',
+    'Health and Beauty': '#e67e22',
+    'Offices': '#34495e',
+    'Education': '#16a085',
+    'Travel': '#d35400',
+    'Government': '#7f8c8d',
+    'Financial': '#2980b9',
+  };
+  function colorFor(vtIdx) {
+    const cat = (VT[vtIdx] || '').split('|')[0];
+    return categoryColors[cat] || '#888';
+  }
+
+  // Map: use CartoDB Voyager tiles (more permissive than direct OSM)
+  const map = L.map('map', { preferCanvas: true }).setView([39.8283, -98.5795], 4);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+    subdomains: 'abcd',
+    maxZoom: 19,
+  }).addTo(map);
+
+  const cluster = L.markerClusterGroup({
+    chunkedLoading: true,
+    chunkInterval: 200,
+    chunkDelay: 50,
+    spiderfyOnMaxZoom: true,
+    showCoverageOnHover: false,
+    maxClusterRadius: 60,
+  });
+
+  function fillSelect(id, items) {
+    const sel = document.getElementById(id);
+    const sorted = items.map((name, i) => ({name, i})).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    for (const {name, i} of sorted) {
+      if (!name) continue;
+      const opt = document.createElement('option');
+      opt.value = i; opt.textContent = name;
+      sel.appendChild(opt);
+    }
+  }
+  fillSelect('filter-state', ST);
+  fillSelect('filter-dma', DMA);
+  fillSelect('filter-vt', VT);
+  fillSelect('filter-mo', MO);
+
+  const markers = new Array(rows.length);
+
+  function buildPopup(r, distMiles) {
+    const [lat, lng, vt, mo, st, dma, name, addr, zip, specs, flags, minDur, maxDur] = r;
+    const formats = [
+      ['Video', flags & 1],
+      ['Static', flags & 2],
+      ['Audio', flags & 4],
+    ];
+    const sv = `https://www.google.com/maps?q=&layer=c&cbll=${lat},${lng}`;
+    const gm = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+    const escape = (s) => String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const distHtml = (distMiles != null) ? `<div class="row"><span class="label">Distance:</span> ${distMiles.toFixed(2)} mi from search center</div>` : '';
+    return `
+      <div class="popup-content">
+        <div class="name">${escape(name)}</div>
+        <div class="vtype">${escape(VT[vt])}</div>
+        <div class="row"><span class="label">Owner:</span> ${escape(MO[mo])}</div>
+        <div class="row"><span class="label">Address:</span> ${escape(addr)}</div>
+        <div class="row"><span class="label">Location:</span> ${escape(DMA[dma])} · ${escape(zip)}</div>
+        <div class="row"><span class="label">Specs:</span> ${escape(specs)} · ${minDur}–${maxDur}s</div>
+        ${distHtml}
+        <div class="formats">
+          ${formats.map(([n, on]) => `<span class="badge${on ? '' : ' off'}">${n}</span>`).join('')}
+        </div>
+        <div class="actions">
+          <a class="btn primary" href="${sv}" target="_blank" rel="noopener">Street View</a>
+          <a class="btn secondary" href="${gm}" target="_blank" rel="noopener">Google Maps</a>
+        </div>
+      </div>`;
+  }
+
+  function makeMarker(i) {
+    const r = rows[i];
+    const m = L.circleMarker([r[0], r[1]], {
+      radius: 5,
+      color: colorFor(r[2]),
+      fillColor: colorFor(r[2]),
+      fillOpacity: 0.75,
+      weight: 1,
+      stroke: true,
+    });
+    m.bindPopup(() => {
+      let dist = null;
+      if (radius.center) {
+        dist = haversineMiles(r[0], r[1], radius.center[0], radius.center[1]);
+      }
+      return buildPopup(r, dist);
+    }, { maxWidth: 320 });
+    return m;
+  }
+
+  // Haversine distance in miles
+  function haversineMiles(lat1, lng1, lat2, lng2) {
+    const R = 3958.8; // earth radius miles
+    const toRad = (d) => d * Math.PI / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng/2)**2;
+    return 2 * R * Math.asin(Math.sqrt(a));
+  }
+
+  const filters = {
+    state: '', dma: '', vt: '', mo: '',
+    video: false, static: false, audio: false,
+    search: '',
+  };
+
+  const radius = {
+    center: null,        // [lat, lng]
+    miles: 0,
+    label: '',
+    circle: null,
+    centerMarker: null,
+  };
+
+  function rowMatches(r) {
+    if (filters.state !== '' && String(r[4]) !== filters.state) return false;
+    if (filters.dma !== '' && String(r[5]) !== filters.dma) return false;
+    if (filters.vt !== '' && String(r[2]) !== filters.vt) return false;
+    if (filters.mo !== '' && String(r[3]) !== filters.mo) return false;
+    if (filters.video && !(r[10] & 1)) return false;
+    if (filters.static && !(r[10] & 2)) return false;
+    if (filters.audio && !(r[10] & 4)) return false;
+    if (filters.search) {
+      const q = filters.search.toLowerCase();
+      const hay = (r[6] + ' ' + r[7] + ' ' + r[8]).toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    if (radius.center) {
+      const d = haversineMiles(r[0], r[1], radius.center[0], radius.center[1]);
+      if (d > radius.miles) return false;
+    }
+    return true;
+  }
+
+  const countBadge = document.getElementById('count-badge');
+  function updateCount(n) {
+    countBadge.textContent = `${n.toLocaleString()} screens shown`;
+  }
+
+  function applyFilters() {
+    const visible = [];
+    for (let i = 0; i < rows.length; i++) {
+      if (rowMatches(rows[i])) {
+        if (!markers[i]) markers[i] = makeMarker(i);
+        visible.push(markers[i]);
+      }
+    }
+    cluster.clearLayers();
+    cluster.addLayers(visible);
+    updateCount(visible.length);
+  }
+
+  document.getElementById('stat-summary').innerHTML =
+    `<strong>${rows.length.toLocaleString()}</strong> screens · ${VT.length} venue types · ${MO.length} media owners · ${ST.length} states · ${DMA.length} DMAs`;
+
+  setTimeout(() => {
+    const initialMarkers = [];
+    for (let i = 0; i < rows.length; i++) {
+      markers[i] = makeMarker(i);
+      initialMarkers.push(markers[i]);
+    }
+    cluster.addLayers(initialMarkers);
+    map.addLayer(cluster);
+    updateCount(rows.length);
+    document.getElementById('loading').style.display = 'none';
+  }, 50);
+
+  function bindSelect(id, key) {
+    document.getElementById(id).addEventListener('change', (e) => {
+      filters[key] = e.target.value;
+      applyFilters();
+    });
+  }
+  bindSelect('filter-state', 'state');
+  bindSelect('filter-dma', 'dma');
+  bindSelect('filter-vt', 'vt');
+  bindSelect('filter-mo', 'mo');
+
+  function bindCheck(id, key) {
+    document.getElementById(id).addEventListener('change', (e) => {
+      filters[key] = e.target.checked;
+      applyFilters();
+    });
+  }
+  bindCheck('f-video', 'video');
+  bindCheck('f-static', 'static');
+  bindCheck('f-audio', 'audio');
+
+  let searchTimer;
+  document.getElementById('search').addEventListener('input', (e) => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      filters.search = e.target.value.trim();
+      applyFilters();
+    }, 250);
+  });
+
+  document.getElementById('reset-btn').addEventListener('click', () => {
+    filters.state = filters.dma = filters.vt = filters.mo = filters.search = '';
+    filters.video = filters.static = filters.audio = false;
+    document.getElementById('filter-state').value = '';
+    document.getElementById('filter-dma').value = '';
+    document.getElementById('filter-vt').value = '';
+    document.getElementById('filter-mo').value = '';
+    document.getElementById('f-video').checked = false;
+    document.getElementById('f-static').checked = false;
+    document.getElementById('f-audio').checked = false;
+    document.getElementById('search').value = '';
+    applyFilters();
+  });
+
+  // ===== Radius search =====
+  const radiusLayer = L.layerGroup().addTo(map);
+  const fb = document.getElementById('radius-feedback');
+  const tag = document.getElementById('radius-tag');
+  const tagText = document.getElementById('radius-tag-text');
+
+  function setFeedback(msg, kind) {
+    fb.textContent = msg || '';
+    fb.className = 'radius-feedback' + (kind ? ' ' + kind : '');
+  }
+
+  function clearRadius() {
+    radius.center = null;
+    radius.miles = 0;
+    radius.label = '';
+    radiusLayer.clearLayers();
+    tag.classList.remove('show');
+    setFeedback('');
+    applyFilters();
+  }
+
+  function setRadius(lat, lng, miles, label) {
+    radius.center = [lat, lng];
+    radius.miles = miles;
+    radius.label = label;
+    radiusLayer.clearLayers();
+    L.circle([lat, lng], {
+      radius: miles * 1609.344, // miles -> meters
+      color: '#1a73e8',
+      fillColor: '#1a73e8',
+      fillOpacity: 0.08,
+      weight: 2,
+    }).addTo(radiusLayer);
+    L.marker([lat, lng], {
+      icon: L.divIcon({
+        html: '<div style="width:14px;height:14px;background:#1a73e8;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #1a73e8;"></div>',
+        className: '',
+        iconSize: [14, 14],
+        iconAnchor: [7, 7],
+      })
+    }).addTo(radiusLayer);
+
+    // Auto-zoom to radius
+    const bounds = L.latLng(lat, lng).toBounds(miles * 1609.344 * 2);
+    map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
+
+    tagText.textContent = `Within ${miles} mi of ${label}`;
+    tag.classList.add('show');
+    applyFilters();
+  }
+
+  async function geocodeNominatim(query) {
+    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=${encodeURIComponent(query)}`;
+    try {
+      const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (data && data.length > 0) {
+        return [parseFloat(data[0].lat), parseFloat(data[0].lon), data[0].display_name];
+      }
+    } catch (e) {
+      console.warn('Nominatim failed:', e);
+    }
+    return null;
+  }
+
+  async function doRadiusSearch() {
+    const q = document.getElementById('radius-loc').value.trim();
+    const miles = parseFloat(document.getElementById('radius-miles').value);
+    if (!q) { setFeedback('Enter a zip code or address.', 'error'); return; }
+    if (!miles || miles <= 0) { setFeedback('Enter a valid radius.', 'error'); return; }
+
+    setFeedback('Looking up location…');
+
+    // 1) Try local zip table for 5-digit zip
+    const zipMatch = q.match(/^\s*(\d{5})\s*$/);
+    if (zipMatch) {
+      const z = zipMatch[1];
+      if (ZIPS[z]) {
+        const [lat, lng, n] = ZIPS[z];
+        setRadius(lat, lng, miles, `zip ${z}`);
+        setFeedback(`Found zip ${z} (${n} screens in this zip alone).`, 'success');
+        return;
+      }
+      // Fall through to geocoder for zips not in our data
+    }
+
+    // 2) Fall back to Nominatim
+    setFeedback('Geocoding via OpenStreetMap…');
+    const result = await geocodeNominatim(q);
+    if (!result) {
+      setFeedback('Could not find that location. Try a more specific address or a different zip.', 'error');
+      return;
+    }
+    const [lat, lng, displayName] = result;
+    const shortName = displayName.split(',').slice(0, 2).join(',');
+    setRadius(lat, lng, miles, shortName);
+    setFeedback('Location found.', 'success');
+  }
+
+  document.getElementById('radius-search').addEventListener('click', doRadiusSearch);
+  document.getElementById('radius-loc').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') doRadiusSearch();
+  });
+  document.getElementById('radius-miles').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') doRadiusSearch();
+  });
+  document.getElementById('radius-clear').addEventListener('click', clearRadius);
+  document.getElementById('radius-tag-x').addEventListener('click', clearRadius);
+})();
+</script>
+</body>
+</html>

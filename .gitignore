@@ -1,0 +1,25 @@
+# Source data — the raw Vistar export. The derived venues.js is what the app uses.
+plan_venues_export.csv
+*.csv
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+
+# Build / temp
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+dist/
+build/
+
+# Secrets (just in case)
+.env
+.env.*
+*.pem
+*.key
